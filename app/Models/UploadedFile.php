@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class UploadedFile extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'business_id',
+        'original_name',
+        'file_path',
+        'file_type',
+        'mime_type',
+        'file_size',
+        'processing_status',
+        'error_message',
+    ];
+
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+}
