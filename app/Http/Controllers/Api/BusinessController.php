@@ -157,6 +157,9 @@ class BusinessController extends Controller
             $webService->processSource($source);
         }
 
+        // 2b. Research business online presence via Search API
+        $webService->researchBusinessWebPresence($business);
+
         // 3. Synthesize verification items & detect conflicting or missing information
         $verificationItems = $verifService->generateVerificationItems($business);
 

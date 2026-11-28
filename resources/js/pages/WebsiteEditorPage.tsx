@@ -23,6 +23,7 @@ import {
     Palette,
     Layers,
     Sliders,
+    Shield,
 } from 'lucide-react';
 
 export const WebsiteEditorPage: React.FC<{ websiteId: number; onNavigate: (path: string) => void }> = ({
@@ -41,6 +42,7 @@ export const WebsiteEditorPage: React.FC<{ websiteId: number; onNavigate: (path:
     const [regenPrompt, setRegenPrompt] = useState<string>('');
     const [regenLoading, setRegenLoading] = useState<boolean>(false);
     const [proposedContent, setProposedContent] = useState<any>(null);
+    const [regenEngine, setRegenEngine] = useState<{ method: string; model: string } | null>(null);
 
     // Version History Modal State
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState<boolean>(false);
@@ -148,7 +150,8 @@ export const WebsiteEditorPage: React.FC<{ websiteId: number; onNavigate: (path:
         try {
             const res = await websiteApi.regenerateSection(websiteId, activeSection.id, regenPrompt);
             setProposedContent(res.data.proposed_content);
-            showToast('AI proposed new content. Review before applying.', 'info');
+            setRegenEngine({ method: res.data.generation_method, model: res.data.model_used });
+            showToast('New content generated. Review before applying.', 'info');
         } catch {
             showToast('AI regeneration failed.', 'error');
         } finally {
@@ -251,6 +254,18 @@ export const WebsiteEditorPage: React.FC<{ websiteId: number; onNavigate: (path:
                     ) : (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">
                             Draft
+                        </span>
+                    )}
+
+                    {website.generation_method === 'gemini_api' ? (
+                        <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800" title={`Model: ${website.model_used || 'Gemini'}`}>
+                            <Sparkles className="w-3 h-3 text-indigo-500" />
+                            <span>Gemini AI ({website.model_used || '2.5 Flash'})</span>
+                        </span>
+                    ) : (
+                        <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800" title="Deterministic Fact-Grounded Fallback Engine">
+                            <Shield className="w-3 h-3 text-amber-500" />
+                            <span>Fact-Grounded Fallback</span>
                         </span>
                     )}
                 </div>
@@ -489,7 +504,14 @@ export const WebsiteEditorPage: React.FC<{ websiteId: number; onNavigate: (path:
                         {/* Proposed Diff Preview */}
                         {proposedContent && (
                             <div className="p-4 rounded-2xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 space-y-3">
-                                <h4 className="text-xs font-bold text-violet-800 dark:text-violet-300">Proposed New Content:</h4>
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-bold text-violet-800 dark:text-violet-300">Proposed New Content:</h4>
+                                    {regenEngine && (
+                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300">
+                                            Engine: {regenEngine.method === 'gemini_api' ? `Gemini (${regenEngine.model})` : 'Fact-Grounded Fallback'}
+                                        </span>
+                                    )}
+                                </div>
                                 <pre className="text-[11px] p-3 rounded-lg bg-white dark:bg-slate-900 border overflow-x-auto text-slate-700 dark:text-slate-300">
                                     {JSON.stringify(proposedContent, null, 2)}
                                 </pre>

@@ -142,6 +142,7 @@ class VerificationService
         $extractions = $business->extractedData()->get();
         foreach ($extractions as $extraction) {
             $structured = $extraction->structured_data ?? [];
+            $evidence = $structured['evidence'] ?? ($structured['snippet'] ?? mb_substr((string) $extraction->raw_content, 0, 200));
 
             if ($type === 'phone' && ! empty($structured['phones'])) {
                 foreach ($structured['phones'] as $phone) {
@@ -150,6 +151,7 @@ class VerificationService
                         'source' => $extraction->source_label ?: $extraction->source_type,
                         'source_type' => $extraction->source_type,
                         'confidence' => 0.85,
+                        'evidence' => $evidence,
                     ];
                 }
             } elseif ($type === 'email' && ! empty($structured['emails'])) {
@@ -159,6 +161,7 @@ class VerificationService
                         'source' => $extraction->source_label ?: $extraction->source_type,
                         'source_type' => $extraction->source_type,
                         'confidence' => 0.85,
+                        'evidence' => $evidence,
                     ];
                 }
             } elseif ($type === 'services' && ! empty($structured['services'])) {
@@ -168,6 +171,7 @@ class VerificationService
                         'source' => $extraction->source_label ?: $extraction->source_type,
                         'source_type' => $extraction->source_type,
                         'confidence' => 0.80,
+                        'evidence' => $evidence,
                     ];
                 }
             } elseif ($type === 'products' && ! empty($structured['products'])) {
@@ -177,6 +181,7 @@ class VerificationService
                         'source' => $extraction->source_label ?: $extraction->source_type,
                         'source_type' => $extraction->source_type,
                         'confidence' => 0.80,
+                        'evidence' => $evidence,
                     ];
                 }
             }
@@ -234,7 +239,9 @@ class VerificationService
             $status = 'verified';
             $conflictingValues = null;
             $confidence = min(0.99, 0.80 + (count($occurrences) * 0.08));
-            $notes = 'Information verified across available source(s).';
+            $evidence = $occurrences[0]['evidence'] ?? null;
+            $evidenceText = ! empty($evidence) ? ' Evidence: "'.mb_substr(strip_tags((string) $evidence), 0, 180).'..."' : '';
+            $notes = 'Information verified across available source(s).'.$evidenceText;
             $sourceType = $occurrences[0]['source_type'];
             $sourceRef = $occurrences[0]['source'];
         } else {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Research;
 
+use App\Models\Business;
 use App\Models\BusinessSource;
 use App\Models\ExtractedBusinessData;
 use Exception;
@@ -171,6 +172,211 @@ class WebResearchService
         }
 
         return true;
+    }
+
+    /**
+     * Search the web for business information using configured Search API (Serper, Google, Tavily, or public fallback).
+     */
+    public function searchWeb(string $query, int $limit = 5): array
+    {
+        $apiKey = config('services.search.api_key', env('SEARCH_API_KEY'));
+        $provider = config('services.search.provider', env('SEARCH_API_PROVIDER', 'serper'));
+
+        if (! empty($apiKey)) {
+            try {
+                if ($provider === 'serper') {
+                    $response = $this->client->post('https://google.serper.dev/search', [
+                        'headers' => [
+                            'X-API-KEY' => $apiKey,
+                            'Content-Type' => 'application/json',
+                        ],
+                        'json' => ['q' => $query, 'num' => $limit],
+                    ]);
+
+                    if ($response->getStatusCode() === 200) {
+                        $data = json_decode((string) $response->getBody(), true);
+                        $results = [];
+                        foreach ($data['organic'] ?? [] as $item) {
+                            $results[] = [
+                                'title' => $item['title'] ?? '',
+                                'url' => $item['link'] ?? '',
+                                'snippet' => $item['snippet'] ?? '',
+                                'source_type' => 'search_api',
+                                'provider' => 'serper',
+                            ];
+                        }
+                        if (! empty($results)) {
+                            return array_slice($results, 0, $limit);
+                        }
+                    }
+                } elseif ($provider === 'google') {
+                    $cx = config('services.search.cx', env('GOOGLE_SEARCH_CX'));
+                    $url = 'https://www.googleapis.com/customsearch/v1?key='.$apiKey.'&cx='.$cx.'&q='.urlencode($query);
+                    $response = $this->client->get($url);
+                    if ($response->getStatusCode() === 200) {
+                        $data = json_decode((string) $response->getBody(), true);
+                        $results = [];
+                        foreach ($data['items'] ?? [] as $item) {
+                            $results[] = [
+                                'title' => $item['title'] ?? '',
+                                'url' => $item['link'] ?? '',
+                                'snippet' => $item['snippet'] ?? '',
+                                'source_type' => 'search_api',
+                                'provider' => 'google_custom_search',
+                            ];
+                        }
+                        if (! empty($results)) {
+                            return array_slice($results, 0, $limit);
+                        }
+                    }
+                } elseif ($provider === 'tavily') {
+                    $response = $this->client->post('https://api.tavily.com/search', [
+                        'headers' => ['Content-Type' => 'application/json'],
+                        'json' => [
+                            'api_key' => $apiKey,
+                            'query' => $query,
+                            'max_results' => $limit,
+                        ],
+                    ]);
+                    if ($response->getStatusCode() === 200) {
+                        $data = json_decode((string) $response->getBody(), true);
+                        $results = [];
+                        foreach ($data['results'] ?? [] as $item) {
+                            $results[] = [
+                                'title' => $item['title'] ?? '',
+                                'url' => $item['url'] ?? '',
+                                'snippet' => $item['content'] ?? '',
+                                'source_type' => 'search_api',
+                                'provider' => 'tavily',
+                            ];
+                        }
+                        if (! empty($results)) {
+                            return array_slice($results, 0, $limit);
+                        }
+                    }
+                }
+            } catch (Exception $e) {
+                Log::warning("Search API call failed for query [{$query}]: {$e->getMessage()}");
+            }
+        }
+
+        return $this->fallbackPublicSearch($query, $limit);
+    }
+
+    /**
+     * Fallback search lookup using accessible web search query.
+     */
+    protected function fallbackPublicSearch(string $query, int $limit = 5): array
+    {
+        try {
+            $searchUrl = 'https://html.duckduckgo.com/html/?q='.urlencode($query);
+            $response = $this->client->get($searchUrl);
+
+            if ($response->getStatusCode() === 200) {
+                $html = (string) $response->getBody();
+                $results = [];
+
+                if (preg_match_all('/<a class="result__url"[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>.*?<a class="result__snippet"[^>]*>(.*?)<\/a>/is', $html, $matches, PREG_SET_ORDER)) {
+                    foreach ($matches as $m) {
+                        $rawUrl = trim(strip_tags($m[1]));
+                        // DuckDuckGo redirects through /l/?uddg=
+                        if (preg_match('/uddg=([^&]+)/', $rawUrl, $uMatch)) {
+                            $rawUrl = urldecode($uMatch[1]);
+                        }
+                        $title = trim(strip_tags($m[2]));
+                        $snippet = trim(strip_tags($m[3]));
+
+                        if (! empty($rawUrl) && filter_var($rawUrl, FILTER_VALIDATE_URL)) {
+                            $results[] = [
+                                'title' => $title ?: $rawUrl,
+                                'url' => $rawUrl,
+                                'snippet' => $snippet,
+                                'source_type' => 'search_api',
+                                'provider' => 'duckduckgo_html',
+                            ];
+                        }
+
+                        if (count($results) >= $limit) {
+                            break;
+                        }
+                    }
+                }
+
+                if (! empty($results)) {
+                    return $results;
+                }
+            }
+        } catch (Exception $e) {
+            Log::info("Public web search query fallback failed: {$e->getMessage()}");
+        }
+
+        return [];
+    }
+
+    /**
+     * Perform proactive web research for a business via Search API and preserve extracted evidence.
+     */
+    public function researchBusinessWebPresence(Business $business): array
+    {
+        $query = trim("{$business->name} {$business->category} {$business->city}");
+        $results = $this->searchWeb($query, 4);
+        $extractedItems = [];
+
+        foreach ($results as $result) {
+            $url = $result['url'];
+            $snippet = $result['snippet'];
+            $title = $result['title'];
+
+            if (! $this->isSafeUrl($url)) {
+                continue;
+            }
+
+            // Extract phones/emails from search snippet
+            $phones = [];
+            if (preg_match_all('/(?:\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}|(?:\+91[\s\-]?)?[6-9]\d{9}|\b\d{3,5}[\s\-]?\d{6,8}\b/', $snippet, $pMatches)) {
+                $phones = array_values(array_unique(array_filter(array_map('trim', $pMatches[0]))));
+            }
+            $emails = [];
+            if (preg_match_all('/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/', $snippet, $eMatches)) {
+                $emails = array_values(array_unique(array_filter(array_map('trim', $eMatches[0]))));
+            }
+
+            // Record as ExtractedBusinessData with evidence snippet
+            $extracted = ExtractedBusinessData::create([
+                'business_id' => $business->id,
+                'source_type' => 'search_api',
+                'source_label' => $url,
+                'raw_content' => $snippet,
+                'structured_data' => [
+                    'title' => $title,
+                    'url' => $url,
+                    'snippet' => $snippet,
+                    'evidence' => $snippet,
+                    'phones' => $phones,
+                    'emails' => $emails,
+                    'provider' => $result['provider'] ?? 'search_api',
+                ],
+            ]);
+
+            $extractedItems[] = $extracted;
+
+            // Link as business source if not already tracked
+            $source = BusinessSource::firstOrCreate(
+                [
+                    'business_id' => $business->id,
+                    'url' => $url,
+                ],
+                [
+                    'source_type' => 'website',
+                    'is_accessible' => true,
+                    'scrape_status' => 'completed',
+                    'notes' => 'Discovered via Search API: '.$snippet,
+                    'crawled_at' => now(),
+                ]
+            );
+        }
+
+        return $extractedItems;
     }
 
     /**

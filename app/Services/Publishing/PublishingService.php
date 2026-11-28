@@ -118,12 +118,23 @@ class PublishingService
 
         return [
             'slug' => $published->slug,
+            'public_url' => $this->getPublicUrl($published),
             'seo_title' => $published->seo_title,
             'seo_description' => $published->seo_description,
             'published_at' => $published->published_at,
             'content' => $published->content_snapshot,
             'views' => $published->view_count,
         ];
+    }
+
+    /**
+     * Resolve the absolute public URL matching deployed environment domain.
+     */
+    public function getPublicUrl(PublishedWebsite $published): string
+    {
+        $baseUrl = rtrim(config('app.url', url('/')), '/');
+
+        return "{$baseUrl}/sites/{$published->slug}";
     }
 
     /**

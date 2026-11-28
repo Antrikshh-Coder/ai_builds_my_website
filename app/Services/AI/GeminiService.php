@@ -50,7 +50,15 @@ class GeminiService
                 $modelUsed = 'verified_facts_deterministic';
                 Log::info("Gemini API key not configured. Using deterministic verified generator for {$action}.");
 
-                return $this->fallbackDeterministicGeneration($systemInstruction, $userPrompt, $action);
+                $fallback = $this->fallbackDeterministicGeneration($systemInstruction, $userPrompt, $action);
+                $fallback['_meta'] = [
+                    'model_used' => 'verified_facts_deterministic',
+                    'generation_method' => 'deterministic_fallback',
+                    'status' => 'fallback',
+                    'reason' => 'api_key_not_configured',
+                ];
+
+                return $fallback;
             }
 
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key={$this->apiKey}";
@@ -98,13 +106,29 @@ class GeminiService
 
             $tokensUsed = $data['usageMetadata']['totalTokenCount'] ?? null;
 
+            $parsed['_meta'] = [
+                'model_used' => $this->model,
+                'generation_method' => 'gemini_api',
+                'status' => 'success',
+                'tokens_used' => $tokensUsed,
+            ];
+
             return $parsed;
         } catch (Exception $e) {
             $status = 'failed';
             $errorMessage = $e->getMessage();
             Log::warning("Gemini generation failed: {$e->getMessage()}. Using fallback generation.");
 
-            return $this->fallbackDeterministicGeneration($systemInstruction, $userPrompt, $action);
+            $fallback = $this->fallbackDeterministicGeneration($systemInstruction, $userPrompt, $action);
+            $fallback['_meta'] = [
+                'model_used' => 'verified_facts_deterministic',
+                'generation_method' => 'deterministic_fallback',
+                'status' => 'fallback',
+                'reason' => 'api_request_failed',
+                'error' => $errorMessage,
+            ];
+
+            return $fallback;
         } finally {
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
@@ -124,7 +148,87 @@ class GeminiService
     }
 
     /**
-     * Deterministic, zero-hallucination fallback engine that synthesizes
+     * Test live connectivity to Gemini API using configured model and credentials.
+     */
+    public function testConnection(): array
+    {
+        $startTime = microtime(true);
+
+        if (empty($this->apiKey)) {
+            return [
+                'success' => false,
+                'status' => 'unconfigured',
+                'model' => $this->model,
+                'message' => 'GEMINI_API_KEY is not configured in .env. Engine is operating in deterministic fact-grounded fallback mode.',
+                'generation_method' => 'deterministic_fallback',
+                'latency_ms' => 0,
+            ];
+        }
+
+        try {
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key={$this->apiKey}";
+            $payload = [
+                'contents' => [
+                    [
+                        'role' => 'user',
+                        'parts' => [
+                            ['text' => 'Respond with a JSON object: {"status": "ok", "message": "Gemini API connected successfully", "model": "'.$this->model.'"}'],
+                        ],
+                    ],
+                ],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                    'temperature' => 0.1,
+                ],
+            ];
+
+            $response = $this->client->post($url, [
+                'headers' => ['Content-Type' => 'application/json'],
+                'json' => $payload,
+            ]);
+
+            $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
+            $statusCode = $response->getStatusCode();
+            $body = (string) $response->getBody();
+            $data = json_decode($body, true);
+
+            if ($statusCode === 200 && isset($data['candidates'][0]['content']['parts'][0]['text'])) {
+                $content = json_decode($data['candidates'][0]['content']['parts'][0]['text'], true);
+
+                return [
+                    'success' => true,
+                    'status' => 'connected',
+                    'model' => $this->model,
+                    'latency_ms' => $latencyMs,
+                    'tokens_used' => $data['usageMetadata']['totalTokenCount'] ?? null,
+                    'response' => $content,
+                    'generation_method' => 'gemini_api',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => 'error',
+                'http_status' => $statusCode,
+                'model' => $this->model,
+                'latency_ms' => $latencyMs,
+                'message' => $data['error']['message'] ?? $body,
+                'generation_method' => 'deterministic_fallback',
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'status' => 'exception',
+                'model' => $this->model,
+                'latency_ms' => (int) round((microtime(true) - $startTime) * 1000),
+                'error' => $e->getMessage(),
+                'generation_method' => 'deterministic_fallback',
+            ];
+        }
+    }
+
+    /**
+     * Deterministic, provenance-enforced fallback engine that synthesizes
      * high-quality website copy grounded solely in verified facts.
      */
     protected function fallbackDeterministicGeneration(

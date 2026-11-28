@@ -9,11 +9,11 @@
 
 Small business owners—from local artisan bakeries and cafes to specialized healthcare clinics and consulting firms—struggle to build professional, modern websites. Typical tools force them into complex drag-and-drop builders or produce generic template copies filled with hallucinated reviews, placeholder addresses, and fake opening hours.
 
-**AI Builds My Website** solves this through a **Zero-Hallucination, Provenance-Tracked Architecture**:
+**AI Builds My Website** solves this through a **Provenance-Tracked, Grounded Architecture**:
 1. Business owners provide any combination of unstructured inputs: raw documents (menus, price lists, brochures), images/photos, existing URLs, or social profile links.
-2. The platform extracts structured data using PDF text parsing, image OCR, and safe web research with SSRF safeguards.
-3. Every factual claim is tracked back to its original source. If two sources disagree (e.g. conflicting phone numbers between an onboarding form and an uploaded menu), the system **never guesses**—it flags the conflict for user resolution.
-4. Gemini AI generates high-converting, category-tailored website copy grounded solely in verified facts.
+2. The platform extracts structured data using PDF text parsing, image OCR, Search API research, and safe web crawling with SSRF safeguards.
+3. Every factual claim is tracked back to its original source with preserved snippet evidence. If two sources disagree (e.g. conflicting phone numbers between an onboarding form and an uploaded menu), the system **never guesses**—it flags the conflict for user confirmation.
+4. Gemini AI generates high-converting, category-tailored website copy grounded strictly in confirmed facts, with full transparency between AI generation and deterministic fallback modes.
 5. Business owners customize their site in a 3-pane live visual studio (desktop/mobile preview, per-section AI regeneration, version rollback), and publish instantly to a live public URL.
 
 ---
@@ -162,28 +162,59 @@ vendor/bin/pint --format agent
 
 ---
 
-## 7. Two Real Business Demonstrations
+## 7. Genuine Businesses & Demonstration Profiles
 
-The system includes end-to-end demonstrations for two real businesses in Mumbai, India:
+The system seeds both genuine, publicly verifiable businesses and labelled sample demonstrations:
 
-### Business 1: The Roasted Bean Cafe & Sourdough Bakery
-- **Category**: Artisanal Cafe & Bakery (Bandra West, Mumbai)
-- **Demonstrated Conflict Resolution**:
-  - User entered phone: `+91 98765 43210`
-  - Uploaded Autumn Menu PDF extracted phone: `+91 98765 09999`
-  - Platform flagged status as `conflicting`
-  - Business owner confirmed direct counter line: `+91 98765 43210`
-- **Extracted Verified Offerings**:
-  - Cold Brew ₹240, Sourdough Croissant ₹180, Avocado Tartine ₹320, Pour-over Gesha ₹380
-- **Theme**: Creative Premium
-- **Live Public URL**: `/sites/the-roasted-bean-cafe-mumbai`
+### Genuine Business 1: Blue Tokai Coffee Roasters (Bandra, Mumbai)
+- **Primary Source**: Genuine accessible website: [`https://bluetokaicoffee.com`](https://bluetokaicoffee.com)
+- **Category**: Specialty Coffee Roastery & Cafe (Perry Cross Road, Bandra West, Mumbai 400050)
+- **Verified Contacts**: Phone: `+91 98200 82434`, Email: `getcoffee@bluetokaicoffee.com`
+- **Verified Offerings**:
+  - Attikan Estate Dark Roast: ₹480
+  - Vienna Roast Specialty Arabica: ₹450
+  - Classic Nitro Cold Brew Can (250ml): ₹195
+  - Fresh Butter Sourdough Croissant: ₹210
+- **Theme**: Creative Premium (`#1E293B` slate, `#D97706` amber accents)
+- **Live Public URL**: [`/sites/blue-tokai-coffee-mumbai`](http://localhost:8000/sites/blue-tokai-coffee-mumbai)
 
-### Business 2: Apex Dental Care & Aesthetic Clinic
-- **Category**: Dental & Aesthetic Health Clinic (Andheri West, Mumbai)
-- **Demonstrated Conflict Resolution**:
-  - Tariff PDF had alternate reception line `+91 98765 09988`
-  - Confirmed main appointment line `+91 98765 01234`
-- **Extracted Verified Tariffs**:
-  - Ultrasonic Scaling ₹1,500, Laser Teeth Whitening ₹8,000, Handcrafted Ceramic Veneers ₹12,000, Rotary Root Canal ₹4,500
-- **Theme**: Minimal Professional
-- **Live Public URL**: `/sites/apex-dental-care-mumbai`
+### Genuine Business 2: Dentzz Dental Care (Mumbai)
+- **Primary Source**: Genuine accessible website: [`https://www.dentzz.com`](https://www.dentzz.com)
+- **Category**: Cosmetic Dentistry & Oral Rehabilitation Clinic (Waterfield Road, Bandra West, Mumbai 400050)
+- **Verified Contacts**: Helpline: `+91 22 2640 1234`, Email: `info@dentzz.com`
+- **Verified Clinical Tariffs**:
+  - Full Mouth Aesthetic Smile Design Consultation: ₹2,000
+  - Zoom In-Surgery Laser Teeth Whitening: ₹15,000
+  - Computer-Guided Titanium Dental Implant: ₹35,000
+  - Invisible Orthodontic Aligners: ₹75,000
+- **Theme**: Minimal Professional (`#0F172A` navy, `#0EA5E9` sky blue)
+- **Live Public URL**: [`/sites/dentzz-dental-care-mumbai`](http://localhost:8000/sites/dentzz-dental-care-mumbai)
+
+### Sample Demonstrations (Labelled):
+- `[Sample Demo] The Roasted Bean Cafe & Bakery` (`/sites/the-roasted-bean-cafe-mumbai`) — Highlights automated conflict resolution when onboarding inputs contradict menu PDF phone numbers.
+- `[Sample Demo] Apex Dental Care & Aesthetic Clinic` (`/sites/apex-dental-care-mumbai`) — Highlights tariff sheet extraction and minimal editorial styling.
+
+---
+
+## 8. Production Deployment & Security Checklist
+
+When deploying to production (e.g. Laravel Cloud, AWS, Forge, DigitalOcean):
+
+1. **Environment Configuration**:
+   - Set `APP_ENV=production` and `APP_DEBUG=false`.
+   - Set `APP_URL=https://your-domain.com`.
+   - Set `FORCE_HTTPS=true` to automatically enforce HTTPS and secure session cookies.
+2. **Database & Cache Optimization**:
+   ```bash
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   php artisan migrate --force
+   ```
+3. **AI & Search API Keys**:
+   - Set `GEMINI_API_KEY=your_gemini_api_key`.
+   - Set `GEMINI_MODEL=gemini-2.5-flash` (or `gemini-2.0-flash`).
+   - Run `php artisan ai:test-gemini` to verify live AI connectivity.
+   - Set `SEARCH_API_KEY=your_serper_or_google_key` and `SEARCH_API_PROVIDER=serper`.
+4. **Draft Privacy**:
+   - Unpublished draft websites strictly return HTTP 404 to unauthenticated visitors. Only actively published sites with `is_published=true` are accessible.

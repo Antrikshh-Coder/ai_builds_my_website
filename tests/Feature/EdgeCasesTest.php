@@ -88,4 +88,33 @@ class EdgeCasesTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonPath('message', 'Cannot publish an empty website. Please add or generate at least one visible section.');
     }
+
+    public function test_ai_status_endpoint_returns_diagnostics_and_generation_method(): void
+    {
+        $response = $this->getJson('/api/ai/status');
+        $response->assertStatus(200)
+            ->assertJsonStructure(['status', 'model', 'generation_method', 'latency_ms']);
+    }
+
+    public function test_search_api_research_preserves_evidence_snippets_and_source_urls(): void
+    {
+        $user = User::factory()->create();
+        $business = Business::create([
+            'user_id' => $user->id,
+            'name' => 'Blue Tokai',
+            'category' => 'Coffee Roastery',
+            'city' => 'Mumbai',
+        ]);
+
+        $service = new WebResearchService;
+        $items = $service->researchBusinessWebPresence($business);
+
+        $this->assertIsArray($items);
+        // Verify that any discovered item properly preserves structured evidence
+        foreach ($items as $item) {
+            $this->assertEquals('search_api', $item->source_type);
+            $this->assertNotNull($item->structured_data['snippet']);
+            $this->assertNotNull($item->structured_data['url']);
+        }
+    }
 }

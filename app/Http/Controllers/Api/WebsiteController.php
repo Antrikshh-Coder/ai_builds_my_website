@@ -101,13 +101,17 @@ class WebsiteController extends Controller
         }
 
         $prompt = $request->input('prompt', '');
-        $proposed = $generationService->regenerateSection($section, $prompt);
+        $regenerated = $generationService->regenerateSection($section, $prompt);
+        $proposed = $regenerated['content'] ?? $regenerated;
+        $meta = $regenerated['_meta'] ?? [];
 
         return response()->json([
             'message' => 'Section regenerated successfully. Review changes before applying.',
             'section_id' => $section->id,
             'current_content' => $section->content,
             'proposed_content' => $proposed,
+            'generation_method' => $meta['generation_method'] ?? 'deterministic_fallback',
+            'model_used' => $meta['model_used'] ?? 'verified_facts_deterministic',
         ]);
     }
 
@@ -241,7 +245,7 @@ class WebsiteController extends Controller
             return response()->json([
                 'message' => 'Website published successfully.',
                 'published_website' => $published,
-                'public_url' => url('/sites/'.$published->slug),
+                'public_url' => $service->getPublicUrl($published),
             ]);
         } catch (Exception $e) {
             return response()->json([

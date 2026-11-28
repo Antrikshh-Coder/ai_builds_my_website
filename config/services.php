@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+    ],
+
+    'search' => [
+        'api_key' => env('SEARCH_API_KEY'),
+        'provider' => env('SEARCH_API_PROVIDER', 'serper'), // serper, google, tavily
+        'cx' => env('GOOGLE_SEARCH_CX'),
+    ],
+
 ];

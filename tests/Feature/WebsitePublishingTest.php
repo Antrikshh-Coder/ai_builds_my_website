@@ -228,4 +228,69 @@ class WebsitePublishingTest extends TestCase
         $res2->assertStatus(200);
         $this->assertEquals('royal-bakery-1', $res2->json('published_website.slug'));
     }
+
+    public function test_unpublished_draft_websites_remain_strictly_private_and_return_404(): void
+    {
+        $user = User::factory()->create();
+        $business = Business::create(['user_id' => $user->id, 'name' => 'Secret Stealth Co', 'city' => 'Pune', 'status' => 'generated']);
+        $website = Website::create(['business_id' => $business->id, 'user_id' => $user->id, 'title' => 'Secret Stealth Co', 'is_published' => false]);
+        WebsiteSection::create(['website_id' => $website->id, 'section_type' => 'hero', 'content' => ['headline' => 'Classified Draft']]);
+
+        // Attempting public access by guessing the slug must return 404
+        $response = $this->getJson('/api/public-sites/secret-stealth-co');
+        $response->assertStatus(404)
+            ->assertJsonPath('message', 'Website not found or is currently private.');
+    }
+
+    public function test_public_website_url_resolves_configured_deployed_domain(): void
+    {
+        config(['app.url' => 'https://ai-builds-my-website.live']);
+
+        $user = User::factory()->create();
+        $business = Business::create(['user_id' => $user->id, 'name' => 'Acme Cloud', 'city' => 'Bangalore', 'status' => 'generated']);
+        $website = Website::create(['business_id' => $business->id, 'user_id' => $user->id, 'title' => 'Acme Cloud']);
+        WebsiteSection::create(['website_id' => $website->id, 'section_type' => 'hero', 'content' => ['headline' => 'Acme Cloud Headline']]);
+
+        $publishResponse = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/websites/{$website->id}/publish", [
+                'custom_slug' => 'acme-cloud-bangalore',
+            ]);
+
+        $publishResponse->assertStatus(200);
+        $this->assertEquals('https://ai-builds-my-website.live/sites/acme-cloud-bangalore', $publishResponse->json('public_url'));
+
+        $publicResponse = $this->getJson('/api/public-sites/acme-cloud-bangalore');
+        $publicResponse->assertStatus(200);
+        $this->assertEquals('https://ai-builds-my-website.live/sites/acme-cloud-bangalore', $publicResponse->json('site.public_url'));
+    }
+
+    public function test_website_generation_records_generation_method_and_model_used(): void
+    {
+        $user = User::factory()->create();
+        $business = Business::create([
+            'user_id' => $user->id,
+            'name' => 'Artisan Roastery',
+            'city' => 'Mumbai',
+            'category' => 'Artisanal Cafe',
+            'phone' => '+91 98200 11111',
+            'status' => 'verifying',
+        ]);
+
+        $business->verificationItems()->create([
+            'field_key' => 'phone',
+            'field_label' => 'Phone',
+            'extracted_value' => '+91 98200 11111',
+            'source_type' => 'user_input',
+            'verification_status' => 'verified',
+            'is_confirmed' => true,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->postJson("/api/businesses/{$business->id}/generate");
+        $response->assertSuccessful();
+
+        $website = Website::where('business_id', $business->id)->first();
+        $this->assertNotNull($website);
+        $this->assertNotNull($website->generation_method);
+        $this->assertNotNull($website->model_used);
+    }
 }

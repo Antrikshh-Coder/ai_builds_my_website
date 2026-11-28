@@ -6,12 +6,16 @@ use App\Http\Controllers\Api\PublicWebsiteController;
 use App\Http\Controllers\Api\SourceController;
 use App\Http\Controllers\Api\VerificationController;
 use App\Http\Controllers\Api\WebsiteController;
+use App\Services\AI\GeminiService;
 use Illuminate\Support\Facades\Route;
 
 // Public Endpoints
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/public-sites/{slug}', [PublicWebsiteController::class, 'show']);
+Route::get('/ai/status', function (GeminiService $gemini) {
+    return response()->json($gemini->testConnection());
+});
 
 // Authenticated Routes
 Route::middleware('auth:sanctum')->group(function () {

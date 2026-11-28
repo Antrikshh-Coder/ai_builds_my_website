@@ -79,6 +79,10 @@ INSTRUCTION;
         $theme = $generated['theme'] ?? $recommendedTheme;
         $colorScheme = $generated['color_scheme'] ?? $this->defaultColorScheme($theme);
         $typography = $generated['typography'] ?? 'Inter';
+        $meta = $generated['_meta'] ?? [
+            'generation_method' => 'deterministic_fallback',
+            'model_used' => 'verified_facts_deterministic',
+        ];
 
         // Create or update website
         $website = Website::updateOrCreate(
@@ -91,6 +95,8 @@ INSTRUCTION;
                 'theme' => $theme,
                 'color_scheme' => $colorScheme,
                 'typography' => $typography,
+                'generation_method' => $meta['generation_method'] ?? 'deterministic_fallback',
+                'model_used' => $meta['model_used'] ?? 'verified_facts_deterministic',
                 'is_published' => false,
             ]
         );
@@ -157,8 +163,20 @@ INSTRUCTION;
             'regenerate_section'
         );
 
-        // Merge or return new content
-        return ! empty($result['content']) ? $result['content'] : $result;
+        $meta = $result['_meta'] ?? [
+            'generation_method' => 'deterministic_fallback',
+            'model_used' => 'verified_facts_deterministic',
+        ];
+        unset($result['_meta']);
+        $content = ! empty($result['content']) ? $result['content'] : $result;
+        if (is_array($content)) {
+            unset($content['_meta']);
+        }
+
+        return [
+            'content' => $content,
+            '_meta' => $meta,
+        ];
     }
 
     /**

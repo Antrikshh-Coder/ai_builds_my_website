@@ -14,6 +14,8 @@ import {
     Check,
     Sparkles,
     FileText,
+    ExternalLink,
+    Info,
 } from 'lucide-react';
 
 export const VerificationPage: React.FC<{ businessId: number; onNavigate: (path: string) => void }> = ({
@@ -169,9 +171,24 @@ export const VerificationPage: React.FC<{ businessId: number; onNavigate: (path:
                                                 </span>
                                             )}
                                         </h3>
-                                        <p className="text-xs text-slate-400 mt-0.5">
-                                            Source: {item.source_reference || item.source_type}
-                                        </p>
+                                        <div className="flex items-center space-x-1.5 text-xs text-slate-400 mt-0.5">
+                                            <span>Source:</span>
+                                            {item.source_reference && (item.source_reference.startsWith('http://') || item.source_reference.startsWith('https://')) ? (
+                                                <a
+                                                    href={item.source_reference}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-indigo-600 dark:text-indigo-400 hover:underline flex items-center space-x-1 max-w-md truncate"
+                                                >
+                                                    <span className="truncate">{item.source_reference}</span>
+                                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                                </a>
+                                            ) : (
+                                                <span className="font-mono text-slate-600 dark:text-slate-300">
+                                                    {item.source_reference || item.source_type}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="flex items-center space-x-2">
                                         {statusBadge}
@@ -198,6 +215,17 @@ export const VerificationPage: React.FC<{ businessId: number; onNavigate: (path:
                                         )}
                                     </p>
                                 </div>
+
+                                {/* Preserved Evidence / Snippet Box */}
+                                {item.notes && (
+                                    <div className="mt-2 text-xs text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 flex items-start space-x-2">
+                                        <Info className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+                                        <div className="leading-relaxed">
+                                            <span className="font-semibold text-slate-800 dark:text-slate-200">Fact Provenance & Evidence: </span>
+                                            <span>{item.notes}</span>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {/* Conflicting Alternatives Resolution Box */}
                                 {item.verification_status === 'conflicting' && !item.is_confirmed && item.conflicting_values && (

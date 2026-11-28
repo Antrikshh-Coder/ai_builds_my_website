@@ -97,6 +97,8 @@ export interface Website {
     };
     typography?: string;
     custom_css?: string;
+    generation_method?: 'gemini_api' | 'deterministic_fallback';
+    model_used?: string;
     is_published: boolean;
     sections?: WebsiteSection[];
     versions?: WebsiteVersion[];

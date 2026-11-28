@@ -20,6 +20,8 @@ class Website extends Model
         'color_scheme',
         'typography',
         'custom_css',
+        'generation_method',
+        'model_used',
         'is_published',
     ];
 

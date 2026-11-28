@@ -17,12 +17,17 @@ This document details the architectural, technical, security, and algorithmic de
 
 ---
 
-## 2. Why Google Gemini Was Selected
+## 2. Why Google Gemini Was Selected & How AI Models Are Managed
 
-- **State-of-the-Art Language Understanding**: Gemini 1.5/2.5 Flash delivers exceptional comprehension of unstructured documents, menus, and marketing collateral with sub-second latency and large context windows.
+- **Modern Gemini Model Lineup**: Defaults to `gemini-2.5-flash` with full compatibility for `gemini-2.0-flash` and `gemini-1.5-flash`. The active model is configurable via `GEMINI_MODEL` in `.env`.
 - **Strict JSON Schema Support (`responseMimeType: "application/json"`)**: Eliminates markdown wrapper parsing failures and guarantees reliable programmatic serialization directly into database columns.
-- **Zero Hallucination Grounding**: Low temperature (`0.2`) coupled with authoritative system instructions prevents creative fabrication of contact information, opening hours, or customer reviews.
+- **Strict Fact Provenance Enforcement**: Rather than claiming a probabilistic LLM is inherently 100% hallucination-free as a magical guarantee, our architecture enforces strict factual grounding:
+  - Prompts are restricted to confirmed business data points and extracted document items.
+  - Unverified claims (e.g. unverified awards, fabricated testimonials) are actively omitted.
+  - Mandatory human review and confirmation is required before website generation.
+- **Transparent Execution Mode Tracking**: Every generation and regeneration clearly tags its operational method (`gemini_api` vs `deterministic_fallback`), model used, and latency in database logs (`ai_generation_logs`), website records (`generation_method`, `model_used`), and live UI badges.
 - **Complete Server-Side Isolation**: The Gemini API key never touches the browser or client-side JavaScript. All generation and regeneration requests are executed strictly on the server.
+- **Diagnostic CLI Command**: Administrators and reviewers can test live Gemini connectivity at any time via `php artisan ai:test-gemini`.
 
 ---
 
@@ -34,28 +39,47 @@ This document details the architectural, technical, security, and algorithmic de
 
 ### Provenance Tracking Pipeline
 1. **Candidate Gathering**:
-   - For every attribute (e.g. Phone, Email, Address, Hours, Products, Services, Reviews), the system aggregates candidates from three distinct tiers:
+   - For every attribute (e.g. Phone, Email, Address, Hours, Products, Services, Reviews), the system aggregates candidates from multiple distinct tiers:
      - Tier 1: User Onboarding Form Input
-     - Tier 2: Uploaded Documents (PDF text parsing & image OCR)
+     - Tier 2: Uploaded Documents (PDF text parsing & Tesseract image OCR)
      - Tier 3: Crawled Web Sources (public meta tags & schema)
+     - Tier 4: Search API Discovery (Serper, Google Custom Search, Tavily, with snippet evidence preservation)
 2. **Conflict & Consistency Heuristics**:
    - **Zero Candidates Found**: Status is marked as `missing` (if essential) or `unavailable` (if optional, such as Reviews). In accordance with the Golden Rule, unsupported sections are safely omitted from the final website.
    - **Single Unanimous Value**: If all sources agree, status is marked as `verified` with high confidence (e.g. 95%+).
    - **Multiple Disagreeing Values**: If two or more sources provide differing values (e.g. User says `9876543210`, menu PDF says `9876501234`), status is marked as `conflicting`. The conflicting values and their provenance references are stored in a JSON array.
-3. **Interactive Resolution**:
+3. **Interactive Resolution & Evidence Display**:
    - In the Verification Center, conflicting items display an alert box where the business owner can either click to select one of the extracted alternatives or supply an explicit confirmed value.
+   - Every verified claim displays its exact source reference (clickable if external URL) and the extracted evidence excerpt snippet.
    - Websites cannot be generated until all conflicting data points are resolved.
 
 ---
 
-## 4. Web Research & SSRF Defense
+## 4. Web Research, Search API & SSRF Defense
 
+- **Search API Integration**:
+  - `WebResearchService` connects to real search APIs (`serper`, `google`, `tavily`, configured via `SEARCH_API_KEY` and `SEARCH_API_PROVIDER`), with an accessible open search fallback.
+  - Automatically queries the web for the business name, city, and category, preserving search snippet quotes and source URLs as evidence in `ExtractedBusinessData` and `VerificationItem`.
 - **SSRF (Server-Side Request Forgery) Guard**:
   - The `WebResearchService` enforces strict URL validation before issuing any HTTP request.
   - Rejects loopback addresses (`127.0.0.1`, `localhost`, `::1`), private networks (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`), and non-HTTP protocols (`file://`, `ftp://`).
 - **Social Media Walled Gardens**:
   - Major social platforms (Instagram, Facebook, LinkedIn, YouTube) employ aggressive anti-scraping and login barriers.
   - Rather than failing catastrophically or attempting unauthorized bypasses, the system detects these domains gracefully, sets `scrape_status = 'blocked'`, and informs the user: *"Social media platform requires login or blocked automated access. You may upload screenshots or documents containing your profile details."*
+
+---
+
+## 5. Deployment Readiness, HTTPS & Draft Privacy
+
+- **HTTPS & Trust Proxies**:
+  - `AppServiceProvider` automatically activates `URL::forceScheme('https')` when `APP_ENV=production` or `FORCE_HTTPS=true`.
+  - Trust proxies are configured via `$middleware->trustProxies(at: '*')` to support load balancers (AWS ALB, Cloudflare, Laravel Cloud).
+  - Secure session cookies are enforced via `config/session.php` (`SESSION_SECURE_COOKIE`).
+- **Public Domain URL Resolution**:
+  - Public website URLs are resolved dynamically via `PublishingService::getPublicUrl()` matching the deployed domain (`APP_URL`), avoiding hardcoded localhost references.
+- **Strict Draft Privacy**:
+  - Public endpoint `/api/public-sites/{slug}` only serves websites with `is_published = true` and `is_active = true`.
+  - Unpublished draft websites remain private and strictly return HTTP 404 to unauthenticated visitors.
 
 ---
 

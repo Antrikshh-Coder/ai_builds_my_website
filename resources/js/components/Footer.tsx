@@ -24,7 +24,7 @@ export const Footer: React.FC = () => {
                 <div className="flex items-center space-x-6">
                     <span className="flex items-center space-x-1.5 text-emerald-600 dark:text-emerald-400">
                         <Shield className="w-3.5 h-3.5" />
-                        <span>Golden Rule: Zero Hallucination Guarantee</span>
+                        <span>Golden Rule: Provenance-Enforced Fact Verification</span>
                     </span>
                     <span>Built with Laravel & React</span>
                 </div>
