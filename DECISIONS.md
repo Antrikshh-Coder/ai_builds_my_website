@@ -100,8 +100,29 @@ This document details the architectural, technical, security, and algorithmic de
 
 ---
 
-## 6. Known Limitations & Future Enhancements
+## 7. What You Cut (Deliberate Scope Trade-offs)
 
-- **Custom Domain Mapping**: The current implementation supports unique public slugs (`/sites/{slug}`). Future iterations can introduce CNAME DNS routing for custom vanity domains.
-- **Live E-Commerce Checkout**: Currently displays verified product/menu tariffs and direct inquiry forms. Stripe or Razorpay checkout integration can be connected to the product cards.
-- **Multilingual Localization**: Future enhancements could leverage Gemini to translate verified website copy into regional Indian languages (Hindi, Marathi, Gujarati, Tamil, etc.).
+To prioritize building a rock-solid, production-grade application meeting every core constraint within the timeline, the following features were intentionally scoped out or replaced:
+
+1. **Free-form Drag-and-Drop Canvas (Nudgers)**:
+   - *Why Cut*: Free-form pixel positioning tools (like Figma or complex page builders) produce brittle, non-responsive mobile layouts and overload small business owners.
+   - *Alternative Chosen*: Semantic structured section blocks (`Hero`, `About`, `Services`, `Products`, `Why Us`, `Gallery`, `Testimonials`, `Contact`) with instant reordering and desktop/mobile viewports. This guarantees responsive typography and layout integrity across all devices.
+2. **Bypassing Social Media Login Barriers via Headless Proxies**:
+   - *Why Cut*: Bypassing anti-bot walls on Instagram/Facebook violates platform Terms of Service, risks IP blacklisting, and is fragile.
+   - *Alternative Chosen*: Graceful detection of walled gardens with `scrape_status = 'blocked'`, informing the user immediately and allowing them to upload screenshots or menus instead.
+3. **Arbitrary AI HTML/JS Injection**:
+   - *Why Cut*: Allowing raw LLM-generated HTML/CSS/JS directly into the DOM creates severe Cross-Site Scripting (XSS) and layout collapse vulnerabilities.
+   - *Alternative Chosen*: Strict JSON schema contract (`responseMimeType: "application/json"`). The AI generates only structured data, which is safely rendered by audited, sanitized React components.
+4. **Direct Payment Gateway Integration**:
+   - *Why Cut*: Integrating live payment gateways (Razorpay/Stripe) adds payment licensing and PCI-DSS compliance overhead that distracts from the core requirement of information verification and website synthesis.
+   - *Alternative Chosen*: Verified tariff catalogues with immediate lead inquiry routing directly to the business owner's email and phone.
+
+---
+
+## 8. What's Next (Roadmap & Enhancements)
+
+1. **Custom Domain CNAME Routing**: Support automated Let's Encrypt SSL provisioning for custom domains (e.g. `www.bluetokaibandra.com` -> CNAME to `/sites/{slug}`).
+2. **WhatsApp Business API Lead Routing**: Instant notification of customer inquiries delivered to the business owner's verified WhatsApp number.
+3. **Multilingual Regional Localization**: Using Gemini to translate verified website copy into regional Indian languages (Hindi, Marathi, Gujarati, Tamil, etc.) with a single click.
+4. **Google Business Profile Two-Way Sync**: Automatic OAuth 2.0 integration to sync verified opening hours, photos, and reviews directly with Google Maps and Business listings.
+5. **Interactive Booking & Appointment Calendar**: Cal.com or Google Calendar integration for clinic appointments and table reservations.

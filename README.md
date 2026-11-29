@@ -1,7 +1,8 @@
 # AI Builds My Website
 
 > **Production-grade AI-powered website generation, verification, and publishing platform for small businesses.**  
-> Developed as a comprehensive technical assignment for **Websites.co.in**.
+> Technical Internship Assignment for **Websites.co.in**  
+> GitHub Repository: [https://github.com/Antrikshh-Coder/ai_builds_my_website](https://github.com/Antrikshh-Coder/ai_builds_my_website)
 
 ---
 
@@ -139,6 +140,12 @@ Small business owners—from local artisan bakeries and cafes to specialized hea
      ```bash
      npm run dev
      ```
+
+### One-Command Docker Deployment
+```bash
+docker compose up --build -d
+```
+*Spins up PHP 8.3 FPM, Tesseract OCR, Node 20 asset bundling, and MySQL 8.0 with automated migrations and seeders at `http://localhost:8000`.*
 
 ---
 
