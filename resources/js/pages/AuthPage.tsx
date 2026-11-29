@@ -57,7 +57,7 @@ export const AuthPage: React.FC<{ initialMode?: 'login' | 'register'; onNavigate
                 </div>
 
                 {/* Tabs */}
-                <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6 text-sm font-semibold">
+                <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-4 text-sm font-semibold">
                     <button
                         type="button"
                         onClick={() => setMode('login')}
@@ -71,6 +71,31 @@ export const AuthPage: React.FC<{ initialMode?: 'login' | 'register'; onNavigate
                         className={`py-2 rounded-lg transition-all ${mode === 'register' ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500'}`}
                     >
                         Register
+                    </button>
+                </div>
+
+                {/* 1-Click Demo Fill for Evaluators */}
+                <div className="mb-6 p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-3 text-xs">
+                    <div>
+                        <div className="font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Websites.co.in Reviewer Access
+                        </div>
+                        <div className="text-indigo-600 dark:text-indigo-400 mt-0.5 font-mono text-[11px]">
+                            demo@websites.co.in • Password123!#
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMode('login');
+                            setEmail('demo@websites.co.in');
+                            setPassword('Password123!#');
+                            showToast('Demo credentials loaded. Click "Sign In" below.', 'info', 'Autofilled');
+                        }}
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm transition-all text-xs shrink-0 cursor-pointer active:scale-95"
+                    >
+                        Auto-Fill
                     </button>
                 </div>
 
