@@ -3,8 +3,6 @@ FROM php:8.3-fpm-alpine AS base
 
 # Install system dependencies & Tesseract OCR
 RUN apk add --no-cache \
-    nginx \
-    supervisor \
     curl \
     git \
     libpng-dev \
@@ -14,12 +12,14 @@ RUN apk add --no-cache \
     tesseract-ocr \
     nodejs \
     npm \
-    mysql-client \
+    sqlite \
+    sqlite-dev \
+    mariadb-client \
     linux-headers
 
 # Install PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo pdo_mysql gd zip bcmath pcntl
+    && docker-php-ext-install pdo pdo_mysql pdo_sqlite gd zip bcmath pcntl
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

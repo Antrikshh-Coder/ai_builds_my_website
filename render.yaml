@@ -12,37 +12,7 @@ services:
         value: production
       - key: APP_DEBUG
         value: "false"
-      - key: APP_URL
-        fromService:
-          type: web
-          name: ai-builds-my-website
-          property: host
-      - key: DB_CONNECTION
-        value: mysql
-      - key: DB_HOST
-        fromDatabase:
-          name: ai-builds-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: ai-builds-db
-          property: port
-      - key: DB_DATABASE
-        fromDatabase:
-          name: ai-builds-db
-          property: database
-      - key: DB_USERNAME
-        fromDatabase:
-          name: ai-builds-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: ai-builds-db
-          property: password
-
-databases:
-  - name: ai-builds-db
-    databaseName: ai_builds_website
-    user: ai_user
-    plan: free
-    region: frankfurt
+      - key: APP_KEY
+        generateValue: true
+      - key: PORT
+        value: 10000
